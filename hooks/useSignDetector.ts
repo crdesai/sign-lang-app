@@ -75,6 +75,7 @@ export function useSignDetector(
               timestamp: now,
               startTime: now,
               state: DetectionState.DETECTING,
+              category: match.category,
             });
           }
           break;
@@ -111,6 +112,7 @@ export function useSignDetector(
                 startTime: detectionStartTimeRef.current,
                 endTime: now,
                 state: DetectionState.CONFIRMED,
+                category: match.category,
               };
 
               setCurrentSign(confirmedSign);

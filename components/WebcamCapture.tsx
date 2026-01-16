@@ -1,11 +1,12 @@
 'use client';
 
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useState, useMemo } from 'react';
 import { useWebcam } from '@/hooks/useWebcam';
 import { useHandTracking } from '@/hooks/useHandTracking';
 import { useSignDetector } from '@/hooks/useSignDetector';
 import { drawHandLandmarks } from '@/lib/drawHandLandmarks';
 import { DetectionState } from '@/types/sign-detection';
+import type { SignCategory } from '@/types/sign-detection';
 
 export default function WebcamCapture() {
   const {
@@ -218,7 +219,9 @@ export default function WebcamCapture() {
           <div
             className={`p-6 rounded-lg shadow-lg border-2 transition-all duration-300 ${
               detectionState === DetectionState.CONFIRMED
-                ? 'bg-green-50 border-green-500 scale-105'
+                ? currentSign.category === 'asl-letter'
+                  ? 'bg-purple-50 border-purple-500 scale-105'
+                  : 'bg-green-50 border-green-500 scale-105'
                 : detectionState === DetectionState.DETECTING
                 ? 'bg-blue-50 border-blue-400 animate-pulse'
                 : 'bg-gray-50 border-gray-300'
@@ -227,27 +230,50 @@ export default function WebcamCapture() {
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-lg font-bold text-gray-800">
                 {detectionState === DetectionState.CONFIRMED
-                  ? '✓ Sign Detected'
+                  ? currentSign.category === 'asl-letter'
+                    ? '✓ ASL Letter'
+                    : '✓ Gesture'
                   : detectionState === DetectionState.DETECTING
                   ? '⋯ Detecting...'
                   : 'Sign Detection'}
               </h3>
-              <span
-                className={`text-sm px-3 py-1 rounded-full font-semibold ${
-                  detectionState === DetectionState.CONFIRMED
-                    ? 'bg-green-200 text-green-800'
-                    : detectionState === DetectionState.DETECTING
-                    ? 'bg-blue-200 text-blue-800'
-                    : 'bg-gray-200 text-gray-700'
-                }`}
-              >
-                {detectionState}
-              </span>
+              <div className="flex gap-2">
+                {currentSign.category && (
+                  <span
+                    className={`text-xs px-2 py-1 rounded-full font-medium ${
+                      currentSign.category === 'asl-letter'
+                        ? 'bg-purple-200 text-purple-800'
+                        : 'bg-orange-200 text-orange-800'
+                    }`}
+                  >
+                    {currentSign.category === 'asl-letter' ? 'ASL' : 'Gesture'}
+                  </span>
+                )}
+                <span
+                  className={`text-xs px-2 py-1 rounded-full font-semibold ${
+                    detectionState === DetectionState.CONFIRMED
+                      ? 'bg-green-200 text-green-800'
+                      : detectionState === DetectionState.DETECTING
+                      ? 'bg-blue-200 text-blue-800'
+                      : 'bg-gray-200 text-gray-700'
+                  }`}
+                >
+                  {detectionState}
+                </span>
+              </div>
             </div>
 
             <div className="text-center my-4">
-              <div className="text-4xl font-bold text-gray-900 mb-2">
-                {currentSign.sign.replace(/_/g, ' ')}
+              <div
+                className={`font-bold mb-2 ${
+                  currentSign.category === 'asl-letter'
+                    ? 'text-6xl text-purple-700'
+                    : 'text-4xl text-gray-900'
+                }`}
+              >
+                {currentSign.category === 'asl-letter'
+                  ? currentSign.sign
+                  : currentSign.sign.replace(/_/g, ' ')}
               </div>
               <div className="text-sm text-gray-600">
                 Confidence: {(currentSign.confidence * 100).toFixed(1)}%
@@ -263,6 +289,33 @@ export default function WebcamCapture() {
                 s
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Spelled Word Display - shows concatenated ASL letters */}
+      {detectedSigns.filter((s) => s.category === 'asl-letter').length > 0 && (
+        <div className="w-full max-w-2xl">
+          <div className="p-4 bg-purple-50 rounded-lg border border-purple-200">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-sm font-semibold text-purple-800">
+                Spelled Letters
+              </h3>
+              <button
+                onClick={clearHistory}
+                className="px-2 py-1 text-xs bg-purple-200 hover:bg-purple-300 text-purple-800 rounded transition-colors"
+              >
+                Clear
+              </button>
+            </div>
+            <div className="text-3xl font-mono font-bold text-purple-900 tracking-wider">
+              {detectedSigns
+                .filter((s) => s.category === 'asl-letter')
+                .slice(0, 20)
+                .reverse()
+                .map((s) => s.sign)
+                .join('')}
+            </div>
           </div>
         </div>
       )}
@@ -286,12 +339,37 @@ export default function WebcamCapture() {
             {detectedSigns.slice(0, 12).map((sign, index) => (
               <div
                 key={`${sign.timestamp}-${index}`}
-                className="p-4 bg-white rounded-lg shadow border border-gray-200"
+                className={`p-4 rounded-lg shadow border ${
+                  sign.category === 'asl-letter'
+                    ? 'bg-purple-50 border-purple-200'
+                    : 'bg-white border-gray-200'
+                }`}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="font-bold text-gray-900">
-                    {sign.sign.replace(/_/g, ' ')}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`font-bold ${
+                        sign.category === 'asl-letter'
+                          ? 'text-2xl text-purple-700'
+                          : 'text-gray-900'
+                      }`}
+                    >
+                      {sign.category === 'asl-letter'
+                        ? sign.sign
+                        : sign.sign.replace(/_/g, ' ')}
+                    </span>
+                    {sign.category && (
+                      <span
+                        className={`text-xs px-1.5 py-0.5 rounded font-medium ${
+                          sign.category === 'asl-letter'
+                            ? 'bg-purple-200 text-purple-700'
+                            : 'bg-orange-200 text-orange-700'
+                        }`}
+                      >
+                        {sign.category === 'asl-letter' ? 'ASL' : 'Gesture'}
+                      </span>
+                    )}
+                  </div>
                   <span className="text-xs text-gray-500">
                     {new Date(sign.timestamp).toLocaleTimeString()}
                   </span>

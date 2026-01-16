@@ -8,6 +8,9 @@ export enum DetectionState {
   COOLDOWN = 'COOLDOWN',   // Waiting before next detection
 }
 
+// Sign categories
+export type SignCategory = 'asl-letter' | 'gesture';
+
 // Detected sign with metadata
 export interface DetectedSign {
   sign: string;
@@ -16,6 +19,7 @@ export interface DetectedSign {
   startTime: number;
   endTime?: number;
   state: DetectionState;
+  category?: SignCategory;
 }
 
 // Sign gesture patterns

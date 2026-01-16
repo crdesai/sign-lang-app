@@ -1,5 +1,6 @@
 import type { Hand, Keypoint } from '@/types/hand-tracking';
 import type { SignPattern } from '@/types/sign-detection';
+import { ASL_ALPHABET_PATTERNS, matchASLLetter } from './aslAlphabet';
 
 // Helper function to calculate distance between two keypoints
 function distance(p1: Keypoint, p2: Keypoint): number {
@@ -230,14 +231,27 @@ export const SIGN_PATTERNS: SignPattern[] = [
   },
 ];
 
+// Combined patterns: ASL alphabet + gesture patterns
+export const ALL_SIGN_PATTERNS: SignPattern[] = [
+  ...ASL_ALPHABET_PATTERNS,
+  ...SIGN_PATTERNS,
+];
+
 // Get the best matching sign from hand data
-export function matchSign(hands: Hand[]): { sign: string; confidence: number } | null {
+export function matchSign(hands: Hand[]): { sign: string; confidence: number; category: 'asl-letter' | 'gesture' } | null {
   if (!hands || hands.length === 0) {
     return null;
   }
 
-  let bestMatch: { sign: string; confidence: number } | null = null;
+  let bestMatch: { sign: string; confidence: number; category: 'asl-letter' | 'gesture' } | null = null;
 
+  // First check ASL alphabet (higher priority for fingerspelling)
+  const aslMatch = matchASLLetter(hands);
+  if (aslMatch) {
+    bestMatch = { ...aslMatch, category: 'asl-letter' };
+  }
+
+  // Then check gesture patterns
   for (const pattern of SIGN_PATTERNS) {
     const confidence = pattern.matcher(hands);
 
@@ -246,6 +260,7 @@ export function matchSign(hands: Hand[]): { sign: string; confidence: number } |
         bestMatch = {
           sign: pattern.name,
           confidence,
+          category: 'gesture',
         };
       }
     }
@@ -253,3 +268,6 @@ export function matchSign(hands: Hand[]): { sign: string; confidence: number } |
 
   return bestMatch;
 }
+
+// Export for direct ASL alphabet matching
+export { matchASLLetter };
